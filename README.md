@@ -1,12 +1,16 @@
 # Auto-Clip Local Execution Engine (`autoclip-engine`)
 
-> **完整商业编导 Skill 已正式上架支付宝 SkillPay（已通过 AI 付安全扫描，支持免费试用）**  
-> 👉 **立即订阅/试用「剧情片解说导演｜成片与剪映草稿」**：[支付宝 SkillPay 官方商品页](https://skillpay.alipay.com/skillpayshare?merchantId=2088642399007185&productId=P0806000215899057&openbridge_env=prod)  
-> 兼容 **WorkBuddy / QClaw / Claude Code / Codex / Antigravity** · 100% 本机处理原片绝不上传 · 一键输出成片 MP4 + 剪映可编辑多轨草稿。
+### 官方完整编导 Skill 现已全平台正式上线（全部通过官方安全扫描）
+
+| 平台 / 版本 | 计费方式 | 适用人群与特性 | 官方直达链接 |
+| :--- | :--- | :--- | :--- |
+| **支付宝 SkillPay（中文订阅版）** | `¥39.9 / 周`（支持免费试用） | 剧情片/悬疑剧/多集连载全套说书编导，兼容 WorkBuddy / QClaw / Claude Code / Codex / Antigravity | 👉 [支付宝 SkillPay 官方商品页](https://skillpay.alipay.com/skillpayshare?merchantId=2088642399007185&productId=P0806000215899057&openbridge_env=prod) |
+| **腾讯 SkillHub Pay Skill（按次付费版）** | `¥6.90 / 单片` · `¥19.90 / 整季`（免包月） | 支付宝 AI 付 HTTP 402 按次结算，坐标 `@indiv-lapwing/autoclip-drama-director` | 👉 [腾讯 SkillHub 官方页面](https://skillhub.cn/skills/@indiv-lapwing/autoclip-drama-director) |
+| **Agensi（Global English Edition）** | `$29.00` (One-time) | 100% English prompts & workflow for YouTube drama movie & TV recaps (MP4 + 4 isolated 48kHz WAV stems + CapCut draft) | 👉 [Agensi Official Listing](https://www.agensi.io/skills/auto-clip-drama-movie-tv-recap-editor-mp4-stems) |
 
 100% 本地化的确定性影视媒体处理与工程渲染 CLI 引擎：**特别适配剧情片、院线电影、强叙事连续剧与剧情向动漫**，支持视频流探测、硬字幕 ROI 批量 OCR、双模视觉切片（原生视频分片 / 3×3 高清场景故事板）、三层双账本记忆库、四轨物理隔离母带混音（两遍线性 `-14 LUFS` + 原声→旁白四层影院级平滑过渡）以及 **FFmpeg MP4 + 剪映/CapCut 可编辑多轨草稿双轨导出**。
 
-*English summary: 100% local deterministic video ingestion, hard-sub OCR, dual-ledger continuity Vault, cinema 4-track audio mixer (-14 LUFS with smooth dialogue-to-narration transitions), and dual MP4 + CapCut/JianYing multi-track draft exporter — built for AI Agent film/series storytelling workflows.*
+*English summary: 100% local deterministic video ingestion, hard-sub OCR, dual-ledger continuity Vault, cinema 4-track audio mixer (`-14 LUFS` with smooth dialogue-to-narration transitions), native English & CJK subtitle wrapping, and dual MP4 + CapCut/JianYing multi-track draft exporter — built for AI Agent film/series storytelling workflows. Get the complete English director skill on [Agensi](https://www.agensi.io/skills/auto-clip-drama-movie-tv-recap-editor-mp4-stems).*
 
 ---
 
@@ -14,7 +18,7 @@
 
 - **片型定位**：本引擎与配套说书编导工作流**更适配剧情片与强叙事作品**（高占比原声对白完整句保护、人物关系/伏笔账本、情绪分幕配乐与片尾一镜到底原曲接管）。
 - **绝对本地隐私**：所有原始视频文件 **100% 在本机处理，绝不上传至任何远程服务器**。
-- **开源边界**：本仓库（MIT 协议）仅包含本地确定性媒体与时间线渲染工具，不含商业编导方法论；如需开箱即用的完整剧情片说书编导大脑、整季零剧透分期策划与四套预设风格，请直接订阅上方 **支付宝 SkillPay** 官方商品。
+- **开源边界**：本仓库（MIT 协议）仅包含本地确定性媒体与时间线渲染工具，不含商业编导方法论；如需开箱即用的完整剧情片说书编导大脑、整季零剧透分期策划与多套预设风格，请通过上方 **支付宝 SkillPay / 腾讯 SkillHub / Agensi** 官方页面获取。
 
 ---
 
