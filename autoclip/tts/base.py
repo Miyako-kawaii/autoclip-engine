@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import wave
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -64,7 +65,7 @@ def build_proportional_timestamps(text: str, total_duration_ms: int) -> list[Wor
     if not chars or total_duration_ms <= 0:
         return []
 
-    strong_pause = set("。！？!?…")
+    strong_pause = set("。！？!?….")
     mid_pause = set("，；：、,;:—")
     weights = [
         2.5 if ch in strong_pause else (1.5 if ch in mid_pause else 1.0)
@@ -95,21 +96,23 @@ def find_keyword_start_ms(
     if not keyword or not word_timestamps:
         return 0
 
-    # Concatenate timestamp tokens to locate substring cleanly across char-level or word-level entries
+    # Concatenate normalized timestamp tokens to locate substring cleanly across CJK & English entries
+    strip_rx = re.compile(r"[\s，。！？；：、,!?;:.—\-'\"]+")
     concat = ""
     char_to_ts: list[int] = []
     for wt in word_timestamps:
-        for _ in wt.text:
+        norm = strip_rx.sub("", wt.text).lower()
+        for _ in norm:
             char_to_ts.append(wt.start_ms)
-        concat += wt.text
+        concat += norm
 
-    clean_kw = "".join(keyword.split())
+    clean_kw = strip_rx.sub("", keyword).lower()
     pos = concat.find(clean_kw)
     if pos != -1 and pos < len(char_to_ts):
         return char_to_ts[pos]
 
     # Fallback: proportional position inside narration_text
-    raw_pos = narration_text.find(keyword)
+    raw_pos = narration_text.lower().find(keyword.lower())
     if raw_pos > 0 and len(narration_text) > 0:
         return int(round((raw_pos / len(narration_text)) * fallback_total_ms))
     return 0

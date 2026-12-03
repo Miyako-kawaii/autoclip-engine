@@ -17,6 +17,20 @@ def default_cjk_font_name() -> str:
     return "Noto Sans CJK SC"
 
 
+def default_latin_font_name() -> str:
+    sys_name = platform.system().lower()
+    if "windows" in sys_name:
+        return "Segoe UI"
+    if "darwin" in sys_name:
+        return "Helvetica Neue"
+    return "DejaVu Sans"
+
+
+def _timeline_has_cjk(timeline: ResolvedTimeline) -> bool:
+    texts = [s.text for s in timeline.subtitle_events] + [o.overlay.text for o in timeline.overlay_events]
+    return any("\u4e00" <= ch <= "\u9fff" for txt in texts for ch in txt)
+
+
 def hex_rgb_to_ass_bgr(hex_color: str, alpha_hex: str = "00") -> str:
     """Convert #RRGGBB to ASS &HAABBGGRR format."""
     c = hex_color.strip().lstrip("#")
@@ -59,7 +73,8 @@ def build_ass_subtitles(
 
     w, h = timeline.resolution
     scale = h / 1080.0
-    font = font_name or default_cjk_font_name()
+    is_cjk = _timeline_has_cjk(timeline)
+    font = font_name or (default_cjk_font_name() if is_cjk else default_latin_font_name())
 
     # Align narration vertical margin cleanly with hardsub ROI if present
     if timeline.hardsub_roi_norm is not None and timeline.hardsub_mask_mode != "NONE":
@@ -168,7 +183,13 @@ def build_ass_subtitles(
             # Ruby-style smaller superscript hovering directly above target_term in the main subtitle line!
             # NEVER splits the main spoken sentence inline.
             def _char_px(ch: str) -> float:
-                return (sz_narr * 0.55 if ord(ch) < 128 else float(sz_narr)) + 1.0
+                if ord(ch) < 128:
+                    if ch in "ilftjI1 .,;:'!|":
+                        return sz_narr * 0.28 + 1.0
+                    if ch in "mwMW@":
+                        return sz_narr * 0.72 + 1.0
+                    return sz_narr * 0.48 + 1.0
+                return float(sz_narr) + 1.0
 
             ruby_y = max(
                 int(round(0.70 * h)),

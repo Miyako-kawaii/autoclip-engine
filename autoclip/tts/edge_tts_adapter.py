@@ -32,7 +32,12 @@ class EdgeTtsAdapter(BaseTtsAdapter):
                 "edge-tts is not installed. Run: pip install edge-tts (or use --audio-mode preview_no_tts)."
             ) from exc
 
-        communicate = edge_tts.Communicate(text, voice=self.voice, rate=self.rate)
+        try:
+            communicate = edge_tts.Communicate(
+                text, voice=self.voice, rate=self.rate, boundary="WordBoundary"
+            )
+        except TypeError:
+            communicate = edge_tts.Communicate(text, voice=self.voice, rate=self.rate)
         word_ts: list[WordTimestamp] = []
         mp3_path.parent.mkdir(parents=True, exist_ok=True)
         with mp3_path.open("wb") as f:
@@ -43,9 +48,21 @@ class EdgeTtsAdapter(BaseTtsAdapter):
                 elif ctype in ("WordBoundary", "SentenceBoundary"):
                     # Edge-TTS offsets are in 100-nanosecond ticks
                     start_ms = int(round(chunk["offset"] / 10_000))
-                    dur_ms = int(round(chunk["duration"] / 10_000))
+                    dur_ms = max(1, int(round(chunk["duration"] / 10_000)))
                     token = str(chunk.get("text", "")).strip()
-                    if token:
+                    if not token:
+                        continue
+                    if ctype == "SentenceBoundary" or (" " in token and len(token) > 12):
+                        sub_ts = build_proportional_timestamps(token, dur_ms)
+                        for st in sub_ts:
+                            word_ts.append(
+                                WordTimestamp(
+                                    text=st.text,
+                                    start_ms=start_ms + st.start_ms,
+                                    end_ms=start_ms + st.end_ms,
+                                )
+                            )
+                    else:
                         word_ts.append(
                             WordTimestamp(
                                 text=token,

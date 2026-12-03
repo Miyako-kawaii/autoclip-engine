@@ -484,3 +484,67 @@ def test_volc_audio_gen_bgm_opt_in_and_mock_parse(tmp_path: Path, monkeypatch) -
     assert ring.shape[0] > 48000 and float(np.max(np.abs(ring[-4000:]))) < float(np.max(np.abs(ring[:12000])))
 
     del base64
+
+
+def test_english_subtitle_wrapping_and_timing(tmp_path: Path) -> None:
+    from autoclip.timeline.snapper import wrap_narration_to_timed_lines
+    from autoclip.tts.base import WordTimestamp
+
+    text = (
+        "In 1947, banker Andy Dufresne is wrongly convicted of murder and sentenced to two life terms at Shawshank."
+    )
+    words = text.split()
+    wts = [
+        WordTimestamp(text=w, start_ms=i * 350, end_ms=(i + 1) * 350)
+        for i, w in enumerate(words)
+    ]
+    events = wrap_narration_to_timed_lines(
+        beat_id="b_en",
+        text=text,
+        word_timestamps=wts,
+        beat_tl_start_ms=0,
+        beat_duration_ms=len(words) * 350,
+    )
+    assert len(events) >= 2
+    assert all(len(ev.text) <= 50 for ev in events)
+    # Must NOT chop at 17-char CJK limit or split words mid-word
+    assert any(len(ev.text) > 22 for ev in events)
+    assert all("Dufresne" in ev.text or "Dufres" not in ev.text for ev in events)
+    # Word timestamps must align monotonically and end cleanly at beat duration
+    assert events[0].tl_start_ms == 0
+    assert events[-1].tl_end_ms == len(words) * 350
+    for a, b in zip(events, events[1:]):
+        assert a.tl_end_ms <= b.tl_start_ms
+
+    # Pure English timeline must auto-select a crisp Latin font in build_ass_subtitles
+    src = tmp_path / "en_clip.mp4"
+    src.write_bytes(b"fake")
+    sheet = BeatSheet(
+        project_id="en_font_test",
+        series_slug="shawshank",
+        beats=[
+            BeatItem(
+                id="b1",
+                act="a",
+                atom_type="NARRATION",
+                narration_text="Andy dreams of Zihuatanejo, a quiet town on the Mexican Pacific coast.",
+                keyword_cuts=[KeywordShotCut(trigger_word="Zihuatanejo", source_file=str(src), src_in_ms=0, src_out_ms=5000)],
+                overlays=[
+                    OverlayItem(
+                        overlay_type="INLINE_SUBTITLE_NOTE",
+                        text="(Mexican Pacific coastal town)",
+                        target_term="Zihuatanejo",
+                        anchor_norm=(0.5, 0.84),
+                        rel_in_ms=0,
+                        rel_out_ms=4000,
+                    )
+                ],
+            )
+        ],
+    )
+    tl = resolve_beat_sheet(sheet, PreviewNoTtsAdapter(), tmp_path / "w_en")
+    ass_path = build_ass_subtitles(tl, tmp_path / "en.ass")
+    ass_txt = ass_path.read_text(encoding="utf-8-sig")
+    assert "Tier3InlineNote" in ass_txt
+    assert "(Mexican Pacific coastal town)" in ass_txt
+    assert "Microsoft YaHei" not in ass_txt

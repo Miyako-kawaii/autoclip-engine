@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "autoclip-engine"
-version = "1.0.0"
+version = "1.0.1"
 description = "100% local deterministic video ingestion, hard-sub OCR, Obsidian Vault, cinema audio mixer, and JianYing/FFmpeg dual rendering CLI engine."
 readme = "README.md"
 license = {text = "MIT"}

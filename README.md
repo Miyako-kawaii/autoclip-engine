@@ -28,7 +28,7 @@
 ```powershell
 python -m venv "$HOME\.autoclip-venv"
 & "$HOME\.autoclip-venv\Scripts\python.exe" -m pip install -U pip -i https://pypi.tuna.tsinghua.edu.cn/simple
-& "$HOME\.autoclip-venv\Scripts\python.exe" -m pip install "git+https://gitee.com/miyako-kawaii/autoclip-engine.git@v1.0.0" -i https://pypi.tuna.tsinghua.edu.cn/simple
+& "$HOME\.autoclip-venv\Scripts\python.exe" -m pip install "git+https://gitee.com/miyako-kawaii/autoclip-engine.git@v1.0.1" -i https://pypi.tuna.tsinghua.edu.cn/simple
 & "$HOME\.autoclip-venv\Scripts\autoclip.exe" doctor
 ```
 
@@ -36,14 +36,14 @@ python -m venv "$HOME\.autoclip-venv"
 ```bash
 python3 -m venv "$HOME/.autoclip-venv"
 "$HOME/.autoclip-venv/bin/python" -m pip install -U pip -i https://pypi.tuna.tsinghua.edu.cn/simple
-"$HOME/.autoclip-venv/bin/python" -m pip install "git+https://gitee.com/miyako-kawaii/autoclip-engine.git@v1.0.0" -i https://pypi.tuna.tsinghua.edu.cn/simple
+"$HOME/.autoclip-venv/bin/python" -m pip install "git+https://gitee.com/miyako-kawaii/autoclip-engine.git@v1.0.1" -i https://pypi.tuna.tsinghua.edu.cn/simple
 "$HOME/.autoclip-venv/bin/autoclip" doctor
 ```
 
 ### 方式 B：免 Git 直装（GitHub Release 预编译包）
 
 ```bash
-pip install "https://github.com/Miyako-kawaii/autoclip-engine/releases/download/v1.0.0/autoclip_engine-1.0.0-py3-none-any.whl"
+pip install "https://github.com/Miyako-kawaii/autoclip-engine/releases/download/v1.0.1/autoclip_engine-1.0.1-py3-none-any.whl"
 autoclip doctor
 ```
 

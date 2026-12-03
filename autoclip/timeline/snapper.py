@@ -262,6 +262,47 @@ def _split_clause_naturally(clause: str, max_chars: int = 16) -> list[str]:
     return _split_span(0, len(tokens))
 
 
+def _is_latin_dominant(text: str) -> bool:
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    latin = sum(1 for ch in text if ("A" <= ch <= "Z") or ("a" <= ch <= "z"))
+    return latin > cjk * 2 and latin >= 6
+
+
+def _split_en_clause_naturally(clause: str, max_chars: int = 44) -> list[str]:
+    """Split a long English/Latin clause strictly at balanced word boundaries (ZERO mid-word chops)."""
+    words = clause.strip().split()
+    if not words:
+        return []
+    joined = " ".join(words)
+    if len(joined) <= max_chars or len(words) == 1:
+        return [joined]
+
+    n_lines = (len(joined) + max_chars - 1) // max_chars
+    target = len(joined) / float(n_lines)
+
+    out: list[str] = []
+    cur: list[str] = []
+    cur_len = 0
+    for idx, w in enumerate(words):
+        add_len = len(w) if not cur else len(w) + 1
+        rem_words = len(words) - idx
+        # Break before w if adding it exceeds max_chars, or if we are near balanced target and enough words remain
+        if cur and (cur_len + add_len > max_chars or (cur_len >= target * 0.88 and rem_words >= 2 and len(out) + 1 < n_lines)):
+            out.append(" ".join(cur))
+            cur = [w]
+            cur_len = len(w)
+        else:
+            cur.append(w)
+            cur_len += add_len
+    if cur:
+        # Avoid ugly 1-word orphan on final line if previous line can absorb or rebalance
+        if len(cur) == 1 and out and len(out[-1]) + 1 + len(cur[0]) <= max_chars + 6:
+            out[-1] = f"{out[-1]} {cur[0]}"
+        else:
+            out.append(" ".join(cur))
+    return out
+
+
 def wrap_narration_to_timed_lines(
     beat_id: str,
     text: str,
@@ -271,56 +312,83 @@ def wrap_narration_to_timed_lines(
     max_chars: int = 17,
     lead_in_ms: int = 0,
 ) -> list[ResolvedSubtitleEvent]:
-    """Split canonical narration text into <=16-char natural word-boundary lines synced to TTS timestamps."""
-    # First split on strong punctuation while keeping clauses cohesive
-    raw_clauses = [
-        c.strip()
-        for c in re.split(r"([，。！？；：、,!?;:]+)", text.strip())
-        if c and c.strip()
-    ]
-    # Re-attach punctuation to preceding clause
-    clauses: list[str] = []
-    for part in raw_clauses:
-        if re.fullmatch(r"[，。！？；：、,!?;:]+", part) and clauses:
-            clauses[-1] += part
-        else:
-            clauses.append(part)
+    """Split canonical narration text into natural word-boundary lines synced to TTS timestamps (CJK & English)."""
+    is_latin = _is_latin_dominant(text)
+    eff_max = max(max_chars, 44) if is_latin else max_chars
 
-    # Keep clauses crisp: ONLY merge very short paired clauses (<= 6 chars each) so lines never linger too long
+    if is_latin:
+        # Split English cleanly on sentence/clause boundaries without breaking decimals or abbreviations
+        raw_clauses = [
+            c.strip()
+            for c in re.split(r"([.!?]+(?=\s|$)|[,;:—]+(?=\s|$))", text.strip())
+            if c and c.strip()
+        ]
+        clauses: list[str] = []
+        for part in raw_clauses:
+            if re.fullmatch(r"[.!?,;:—]+", part) and clauses:
+                clauses[-1] += part
+            else:
+                clauses.append(part)
+    else:
+        raw_clauses = [
+            c.strip()
+            for c in re.split(r"([，。！？；：、,!?;:]+)", text.strip())
+            if c and c.strip()
+        ]
+        clauses = []
+        for part in raw_clauses:
+            if re.fullmatch(r"[，。！？；：、,!?;:]+", part) and clauses:
+                clauses[-1] += part
+            else:
+                clauses.append(part)
+
     lines: list[str] = []
     for cl in clauses:
         clean_cl = cl.strip()
         if not clean_cl:
             continue
-        display_cl = clean_cl.rstrip("，。；：、,.:")
+        display_cl = clean_cl.rstrip("，。；：、,.:;—") if is_latin else clean_cl.rstrip("，。；：、,.:")
         if not display_cl:
             continue
-        if len(display_cl) <= max_chars:
+        if len(display_cl) <= eff_max:
+            merge_cap = 18 if is_latin else 6
+            merge_sum_cap = 38 if is_latin else 14
             if (
                 lines
-                and len(lines[-1]) <= 6
-                and len(display_cl) <= 6
-                and (len(lines[-1]) + len(display_cl) + 1) <= 14
-                and not lines[-1].endswith(("？", "！", "?", "!"))
+                and len(lines[-1]) <= merge_cap
+                and len(display_cl) <= merge_cap
+                and (len(lines[-1]) + len(display_cl) + 1) <= merge_sum_cap
+                and not lines[-1].endswith(("？", "！", "?", "!", "."))
             ):
                 lines[-1] = f"{lines[-1]} {display_cl}"
             else:
                 lines.append(display_cl)
         else:
-            lines.extend(_split_clause_naturally(display_cl, max_chars=max_chars))
+            if is_latin:
+                lines.extend(_split_en_clause_naturally(display_cl, max_chars=eff_max))
+            else:
+                lines.extend(_split_clause_naturally(display_cl, max_chars=eff_max))
 
     if not lines:
         return []
 
-    # Map each line to word_timestamps sequentially
+    # Map each line to word_timestamps sequentially (strip spaces & punctuation consistently on BOTH sides!)
+    strip_rx = re.compile(r"[\s，。！？；：、,!?;:.—\-'\"]+")
     concat_tokens = ""
     char_starts: list[int] = []
     char_ends: list[int] = []
     for wt in word_timestamps:
-        for _ in wt.text:
-            char_starts.append(wt.start_ms)
-            char_ends.append(wt.end_ms)
-        concat_tokens += wt.text
+        norm_tok = strip_rx.sub("", wt.text).lower()
+        n_ch = len(norm_tok)
+        if n_ch == 0:
+            continue
+        span = max(1, wt.end_ms - wt.start_ms)
+        for ci in range(n_ch):
+            c_s = wt.start_ms + int(round((ci / n_ch) * span))
+            c_e = wt.start_ms + int(round(((ci + 1) / n_ch) * span))
+            char_starts.append(c_s)
+            char_ends.append(max(c_s + 1, c_e))
+        concat_tokens += norm_tok
 
     events: list[ResolvedSubtitleEvent] = []
     search_cursor = 0
@@ -328,12 +396,11 @@ def wrap_narration_to_timed_lines(
     fallback_cursor = 0.0
 
     for ln in lines:
-        probe_key = re.sub(r"[\s，。！？；：、,!?;:.]+", "", ln)
+        probe_key = strip_rx.sub("", ln).lower()
         rel_start = None
         rel_end = None
         if probe_key and concat_tokens:
-            # Find first few chars near search_cursor
-            needle = probe_key[: min(4, len(probe_key))]
+            needle = probe_key[: min(6 if is_latin else 4, len(probe_key))]
             pos = concat_tokens.find(needle, search_cursor)
             if pos != -1:
                 end_pos = min(len(char_ends) - 1, pos + len(probe_key) - 1)
@@ -377,8 +444,8 @@ def wrap_narration_to_timed_lines(
     return events
 
 
-_SENTENCE_BREAK_CHARS = frozenset("。！？!?")
-_CLAUSE_BREAK_CHARS = frozenset("，。！？；：、,!?;:：—")
+_SENTENCE_BREAK_CHARS = frozenset("。！？!?.")
+_CLAUSE_BREAK_CHARS = frozenset("，。！？；：、,!?;:.：—")
 
 
 def _char_index_to_ms(
@@ -391,13 +458,13 @@ def _char_index_to_ms(
     total_len = max(1, len(narration_text))
     clamped = max(0, min(char_pos, total_len - 1))
     # Count non-punctuation/non-space characters before clamped so alignment matches spoken tokens
-    spoken_prefix = re.sub(r"[\s，。！？；：、,!?;:《》“”「」（）()—\-]+", "", narration_text[:clamped])
+    spoken_prefix = re.sub(r"[\s，。！？；：、,!?;:.《》“”「」（）()—\-'\"]+", "", narration_text[:clamped])
     target_spoken_idx = len(spoken_prefix)
 
     if word_timestamps:
         spoken_cursor = 0
         for wt in word_timestamps:
-            clean_tok = re.sub(r"[\s，。！？；：、,!?;:《》“”「」（）()—\-]+", "", wt.text)
+            clean_tok = re.sub(r"[\s，。！？；：、,!?;:.《》“”「」（）()—\-'\"]+", "", wt.text)
             if not clean_tok:
                 continue
             if spoken_cursor + len(clean_tok) > target_spoken_idx:
@@ -750,7 +817,11 @@ def resolve_beat_sheet(
                 start_frame=beat_start_frame,
                 end_frame=beat_end_frame,
                 speed=1.0,
-                apply_hardsub_mask=False,  # Always preserve native crisp source hardsubs!
+                apply_hardsub_mask=(
+                    sheet.hardsub_mask_mode != "NONE"
+                    and beat.atom_type == "ORIGINAL_DIALOGUE"
+                    and not beat.reuse_source_hardsub
+                ),
                 safe_pre_roll_ms=beat.safe_pre_roll_ms,
                 safe_tail_bleed_ms=beat.safe_tail_bleed_ms,
                 transition_out=beat.transition_out,
